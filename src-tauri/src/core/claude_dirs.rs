@@ -1056,7 +1056,7 @@ fn claude_state_path() -> Result<PathBuf, String> {
     super::paths::claude_state_file()
 }
 
-fn local_settings_path(dir: &Path) -> PathBuf {
+pub(super) fn local_settings_path(dir: &Path) -> PathBuf {
     dir.join(".claude").join("settings.local.json")
 }
 
@@ -1107,7 +1107,7 @@ fn settings_file_facts(path: &Path, shown: &str, contained_in: Option<&Path>) ->
 /// Ask git, through `git_guard`, whether it tracks the local settings file in
 /// the folder `dir`. The folder must be the repository root, because that is
 /// where Claude Code reads the file from.
-fn local_file_state(dir: &Path) -> LocalFileState {
+pub(super) fn local_file_state(dir: &Path) -> LocalFileState {
     if fs::symlink_metadata(dir.join(".git")).is_err() {
         return LocalFileState::NotRepositoryRoot;
     }

@@ -24,6 +24,9 @@ export function describeAdditions(project: Project, profile: ProjectProfile): st
   for (const [id, enabled] of Object.entries(profile.codex_plugins ?? {})) {
     parts.push(`${uiText("Codex plugin")} ${id}: ${uiText(enabled ? "on" : "off")}`);
   }
+  for (const [id, enabled] of Object.entries(profile.claude_plugins ?? {})) {
+    parts.push(`${uiText("Claude Code plugin")} ${id}: ${uiText(enabled ? "on" : "off")}`);
+  }
   for (const kind of PROFILE_RESOURCE_KINDS) {
     const existing = projectEntries(project, kind);
     const same = (a: string, b: string) =>

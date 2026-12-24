@@ -20,6 +20,16 @@ The optional `codex_plugins` map stores explicit choices, for example `{"game-st
 
 This feature does not install plugins, change sign-in or override workspace policy. Preview the project diff before sharing local settings with a team.
 
+## Claude Code plugins
+
+1. Install the plugins you want in Claude Code. **Library → Profiles → Claude Code plugins** lists installed IDs and user defaults from the Claude Code configuration directory (normally `~/.claude`). Previously saved IDs remain editable.
+2. Choose **On**, **Off** or **Inherit** and save. Include Claude Code in the project's agents, either directly or through a profile. Attach and confirm the profile, sync the project and start a new Claude Code session.
+3. To keep a globally enabled plugin out of other projects, set it to **Off** in a base profile attached to those projects. **On** wins if profiles disagree. **Inherit** removes this profile's choice. Codex choices remain independent even for identical plugin IDs.
+
+The optional `claude_plugins` map stores explicit choices by `plugin@marketplace` ID. Sync merges these into `enabledPlugins` in [Claude Code's project-local settings](https://code.claude.com/docs/en/plugins/install) at `.claude/settings.local.json`. Silent mode stages the file under `.automatic/silent/`. Automatic leaves user and shared settings alone and refuses to overwrite tracked, linked or malformed local settings.
+
+Edit managed choices in the profile. Automatic remembers the previous local values, including version pins, in its own data directory. Removing the last choice and syncing restores those values or removes entries that were absent. Automatic does not install or uninstall plugins.
+
 ## How a profile reaches a project
 
 Profiles write their references into the project's own lists in `.automatic.json`. Nothing else in Automatic changes: save triggers sync, drift compares the lists with disk, autodetect finds the entries already present, and the `sync_projects_referencing_*` sweeps see them.

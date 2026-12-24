@@ -1901,6 +1901,9 @@ pub(crate) fn sync_after_profile_change(project: &mut core::Project) -> Result<(
     {
         let dir = sync::checked_project_write_dir(project, false)?;
         core::sync_codex_plugins(project, &dir)?;
+        if project.agents.is_empty() {
+            core::sync_claude_plugins(project, &dir)?;
+        }
     }
     sync_configured_project(project)
 }
@@ -3160,6 +3163,51 @@ pub(crate) mod propagation_tests {
             assert!(final_text.contains("enabled = false # personal"));
             assert!(!final_text.contains("automatic:codex-plugin"));
             assert!(read_back("example").agents.is_empty());
+        });
+    }
+
+    #[test]
+    fn claude_plugins_follow_confirmed_profiles_and_restore_local_settings() {
+        with_temp_home(|home| {
+            let global = home.join(".claude/settings.json");
+            std::fs::create_dir_all(global.parent().unwrap()).unwrap();
+            let original = r#"{"enabledPlugins":{"game@local":false}}"#;
+            std::fs::write(&global, original).unwrap();
+            let (_keep, dir) = make_project("game", |p| p.agents.clear());
+            let (_other, other) = make_project("other", |_| {});
+            let local = dir.join(".claude/settings.local.json");
+            std::fs::create_dir_all(local.parent().unwrap()).unwrap();
+            let prior = serde_json::json!({
+                "permissions":{"allow":["Read"]},
+                "enabledPlugins":{"game@local":false,"personal@local":true}
+            });
+            std::fs::write(&local, prior.to_string()).unwrap();
+            let read = || serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(&local).unwrap()).unwrap();
+            let save = |name: &str, enabled: bool| {
+                let profile = serde_json::json!({
+                    "name":name,"agents":["claude"],
+                    "claude_plugins":{"game@local":enabled,"docs@local":false},
+                    "codex_plugins":{"game@local":false}
+                });
+                core::save_project_profile(name, &profile.to_string()).unwrap();
+                reconcile_projects_referencing_profile(name, &SweepProgress::silent());
+            };
+            save("base", false);
+            save("play", true);
+            crate::commands::attach_profile_to_project("game", "play").unwrap();
+            crate::commands::attach_profile_to_project("game", "base").unwrap();
+            assert_eq!(read()["enabledPlugins"]["game@local"], true);
+            assert_eq!(read()["enabledPlugins"]["docs@local"], false);
+            save("play", false);
+            assert_eq!(read()["enabledPlugins"]["game@local"], false);
+            save("play", true);
+            crate::commands::detach_profile_from_project("game", "play").unwrap();
+            assert_eq!(read()["enabledPlugins"]["game@local"], false);
+            crate::commands::detach_profile_from_project("game", "base").unwrap();
+            assert_eq!(read(), prior);
+            assert!(!dir.join(".codex/config.toml").exists());
+            assert!(!other.join(".claude/settings.local.json").exists());
+            assert_eq!(std::fs::read_to_string(global).unwrap(), original);
         });
     }
 

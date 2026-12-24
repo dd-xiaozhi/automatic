@@ -1,20 +1,10 @@
+use super::project_profiles::{profile_plugin_choices, valid_plugin_id, PluginHost};
 use super::Project;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use toml_edit::{DocumentMut, Item, Table};
 
 type Switches = BTreeMap<String, bool>;
-
-pub(crate) fn valid_codex_plugin_id(id: &str) -> bool {
-    let valid = |part: &str| {
-        !part.is_empty()
-            && part
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
-    };
-    id.split_once('@')
-        .is_some_and(|(name, market)| valid(name) && valid(market))
-}
 
 fn global_config() -> Result<PathBuf, String> {
     #[cfg(not(test))]
@@ -37,7 +27,7 @@ pub(crate) fn configured_codex_plugins() -> Result<Switches, String> {
         .and_then(toml::Value::as_table)
         .into_iter()
         .flatten()
-        .filter(|(id, entry)| valid_codex_plugin_id(id) && entry.is_table())
+        .filter(|(id, entry)| valid_plugin_id(id) && entry.is_table())
         .map(|(id, entry)| {
             (
                 id.clone(),
@@ -50,45 +40,13 @@ pub(crate) fn configured_codex_plugins() -> Result<Switches, String> {
         .collect())
 }
 
-// The contribution record triggers sweeps. Only confirmed local library files
-// can authorize switches, never values supplied by the repository.
-fn choices(project: &Project) -> Result<Switches, String> {
-    let mut choices = Switches::new();
-    let pending = super::unconfirmed_profiles(project);
-    for name in &project.profiles {
-        if pending.contains(name) {
-            continue;
-        }
-        let profile = match super::read_project_profile_parsed(name) {
-            Ok(profile) => profile,
-            Err(err) => {
-                if project
-                    .profile_contributions
-                    .get(name)
-                    .is_some_and(|c| !c.codex_plugins.is_empty())
-                {
-                    return Err(err);
-                }
-                continue;
-            }
-        };
-        for (id, enabled) in profile.codex_plugins {
-            if !valid_codex_plugin_id(&id) {
-                return Err(format!("Invalid Codex plugin ID: {id}"));
-            }
-            *choices.entry(id).or_default() |= enabled;
-        }
-    }
-    Ok(choices)
-}
-
 const MARKER: &str = " # automatic:codex-plugin=";
 
 pub(crate) fn sync_codex_plugins(project: &Project, dir: &Path) -> Result<(), String> {
     let path = dir.join(".codex/config.toml");
     let active = project.agents.iter().any(|id| id == "codex");
     let wanted = if active {
-        choices(project)?
+        profile_plugin_choices(project, PluginHost::Codex)?
     } else {
         Switches::new()
     };
@@ -241,10 +199,10 @@ mod tests {
                 .or_default()
                 .codex_plugins
                 .insert("other@local".into(), true);
-            assert!(choices(&project).unwrap().is_empty());
+            assert!(profile_plugin_choices(&project, PluginHost::Codex).unwrap().is_empty());
             core::accept_profile(&mut project, "play");
             assert_eq!(
-                choices(&project).unwrap(),
+                profile_plugin_choices(&project, PluginHost::Codex).unwrap(),
                 Switches::from([("game@local".into(), true)])
             );
         });

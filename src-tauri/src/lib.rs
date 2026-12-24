@@ -334,6 +334,7 @@ pub fn run() {
             apply_templates_to_project,
             get_project_profiles,
             list_codex_plugins,
+            list_claude_plugins,
             read_project_profile,
             save_project_profile,
             delete_project_profile,

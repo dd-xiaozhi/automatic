@@ -40,7 +40,10 @@ export const KIND_LABELS: Record<(typeof PROFILE_RESOURCE_KINDS)[number], [strin
 function summariseContribution(contribution: ProfileContribution | undefined): string {
   const parts: string[] = [];
   for (const [id, enabled] of Object.entries(contribution?.codex_plugins ?? {})) {
-    parts.push(`${id} ${uiText(enabled ? "on" : "off")}`);
+    parts.push(`Codex: ${id} ${uiText(enabled ? "on" : "off")}`);
+  }
+  for (const [id, enabled] of Object.entries(contribution?.claude_plugins ?? {})) {
+    parts.push(`Claude Code: ${id} ${uiText(enabled ? "on" : "off")}`);
   }
   for (const kind of PROFILE_RESOURCE_KINDS) {
     const n = contribution?.[kind]?.length ?? 0;
@@ -197,7 +200,7 @@ export function ProfilesPanel({
         </div>
 
         <p className="text-[12px] text-text-muted">
-          {uiText("A profile keeps its skills, MCP servers, Codex plugins, rules, hooks, sub-agents, commands and agents in step across attached projects. Entries a profile provides carry a badge in the other tabs and are managed from the profile.")}
+          {uiText("A profile syncs skills, MCP servers, Codex and Claude Code plugins, rules, hooks, sub-agents, commands and agents across attached projects. Manage marked entries from the profile.")}
         </p>
 
         {error && (

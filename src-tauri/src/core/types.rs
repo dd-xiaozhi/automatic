@@ -789,6 +789,8 @@ pub struct CustomSkill {
 pub struct ProfileContribution {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub codex_plugins: BTreeMap<String, bool>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub claude_plugins: BTreeMap<String, bool>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skills: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -812,6 +814,7 @@ pub struct ProfileContribution {
 impl ProfileContribution {
     pub fn is_empty(&self) -> bool {
         self.codex_plugins.is_empty()
+            && self.claude_plugins.is_empty()
             && self.skills.is_empty()
             && self.mcp_servers.is_empty()
             && self.providers.is_empty()

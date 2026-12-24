@@ -89,6 +89,33 @@ describe("Profiles (smoke)", () => {
     }
   });
 
+  it("saves Claude Code overrides independently of identically named Codex plugins", async () => {
+    mockInvoke({
+      get_project_profiles: ["game"],
+      read_project_profile: JSON.stringify({
+        name: "game", skills: ["test"], codex_plugins: { "game@local": false },
+        claude_plugins: { "old@local": true },
+      }),
+      list_claude_plugins: { "game@local": false, "docs@local": null },
+      get_projects_referencing_profile: [], get_groups_referencing_profile: [],
+    });
+    render(<Profiles />);
+    fireEvent.click(await screen.findByText("game"));
+    fireEvent.click(await screen.findByText(/Claude Code plugins · 1 override/));
+    for (const [id, value] of [["game@local", "on"], ["docs@local", "off"], ["old@local", "inherit"]]) {
+      fireEvent.change(await screen.findByLabelText("Claude Code: " + id), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(() => {
+      const save = invokeMock.mock.calls.find(([cmd]) => cmd === "save_project_profile");
+      expect(save).toBeDefined();
+      const data = JSON.parse((save![1] as {data: string}).data);
+      expect(data.claude_plugins).toEqual({ "game@local": true, "docs@local": false });
+      expect(data.codex_plugins).toEqual({ "game@local": false });
+      expect(data.skills).toEqual(["test"]);
+    });
+  });
+
   it("saves explicit Codex plugin choices and clears inherited ones", async () => {
     mockInvoke({
       get_project_profiles: ["game"],

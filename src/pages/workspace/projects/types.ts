@@ -481,6 +481,7 @@ export const PROFILE_RESOURCE_KINDS: ProfileResourceKind[] = [
 /** The items one attached profile provides to a project (mirrors the Rust struct). */
 export type ProfileContribution = Partial<Record<ProfileResourceKind, string[]>> & {
   codex_plugins?: Record<string, boolean>;
+  claude_plugins?: Record<string, boolean>;
 };
 
 /**
@@ -490,6 +491,7 @@ export type ProfileContribution = Partial<Record<ProfileResourceKind, string[]>>
 export interface ProjectProfile {
   name: string;
   codex_plugins?: Record<string, boolean>;
+  claude_plugins?: Record<string, boolean>;
   description: string;
   skills: string[];
   mcp_servers: string[];
