@@ -304,7 +304,7 @@ fn sync_to_directory_inner(
     if project.agents.iter().any(|agent| agent == "codex") {
         core::sync_codex_plugins(project, &effective_dir)?;
     }
-    core::sync_claude_plugins(project, &effective_dir)?;
+    core::sync_agent_plugins(project, &effective_dir)?;
 
     // One-time migrations: each vendor below moved its instruction file to
     // AGENTS.md at some point.  Fold any leftover legacy file into the new

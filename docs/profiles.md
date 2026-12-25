@@ -30,6 +30,30 @@ The optional `claude_plugins` map stores explicit choices by `plugin@marketplace
 
 Edit managed choices in the profile. Automatic remembers the previous local values, including version pins, in its own data directory. Removing the last choice and syncing restores those values or removes entries that were absent. Automatic does not install or uninstall plugins.
 
+## Other native plugin and extension switches
+
+In **Library → Profiles**, expand the tool you use. Choose **On**, **Off** or **Inherit**, save and attach the profile. Include the corresponding agent in the project, confirm the profile and sync before starting a new session. **On** wins across confirmed profiles. Removing the last choice restores the previous value or removes the directive Automatic added. Edit managed choices in the profile.
+
+| Agent | Project scope | Limits |
+| --- | --- | --- |
+| [Droid](https://docs.factory.com/harness/plugins) | `enabledPlugins` in `.factory/settings.local.json` | Lists installed and configured IDs. Droid may install enabled plugins from configured marketplaces. Organization policy still applies. Keep this file untracked. |
+| [Gemini CLI](https://geminicli.com/docs/extensions/reference/) | An exact project-root rule in the user's `.gemini/extensions/extension-enablement.json` | Launch from the project root. Nested workspaces and user defaults keep their own rules. Silent sync skips these rules. Detach before moving the folder. |
+| [OpenCode 2](https://opencode.ai/docs/plugins/) | Ordered `plugins` directives in `opencode.json` | Supports `opencode.plan` and `opencode.agent`. Turning off the latter removes the default group including Build. Keep an agent available. Version 1.19.6 ignored these directives. No package names or wildcard controls are added. |
+| [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/settings.md) and ThinkRail | Shared `extensions` in `.pi/settings.json` | Trusted projects only. Supports the built-ins `mcp`, `codemode`, `tool-search` and `llama.cpp`. This includes the switch for Pi's MCP client. ThinkRail depends on its bundled Pi version. |
+
+Review changes to shared files before committing them. Silent mode stages project files under `.automatic/silent/`. Automatic preserves unrelated settings and rejects malformed managed entries. Profile JSON uses optional `droid_plugins`, `gemini_plugins`, `opencode_plugins` and `pi_plugins` maps.
+
+### Remaining agents
+
+The following adapters keep their existing resource support. Automatic does not change their native plugin state. These limits describe what this integration can verify.
+
+| Agents | Why there is no switch here |
+| --- | --- |
+| [Junie](https://junie.jetbrains.com/docs/junie-cli-extensions.html), [Cline](https://docs.cline.bot/getting-started/config), [Kilo Code](https://kilo.ai/docs/automate/extending/plugins) | Project extension references, directories or installation scopes do not establish an override that disables an inherited plugin. |
+| [GitHub Copilot](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/plugins-finding-installing), [Antigravity](https://antigravity.google/docs/plugins/), [Kimi Code](https://moonshotai.github.io/kimi-code/en/) | No verified project-only toggle that preserves personal defaults and managed policy. |
+| Cursor, [Kiro](https://kiro.dev/docs/powers/), [Z Code](https://zcode.z.ai/en/docs/plugin), [Zed](https://zed.dev/docs/reference/all-settings) | No verified settings format for safely adding and reverting per-workspace plugin overrides. |
+| [Goose](https://goose-docs.ai/docs/), [Warp](https://docs.warp.dev/) | No verified per-project plugin override. Profile resources and global integration settings remain separate. |
+
 ## How a profile reaches a project
 
 Profiles write their references into the project's own lists in `.automatic.json`. Nothing else in Automatic changes: save triggers sync, drift compares the lists with disk, autodetect finds the entries already present, and the `sync_projects_referencing_*` sweeps see them.

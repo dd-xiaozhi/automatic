@@ -1107,16 +1107,20 @@ fn settings_file_facts(path: &Path, shown: &str, contained_in: Option<&Path>) ->
 /// Ask git, through `git_guard`, whether it tracks the local settings file in
 /// the folder `dir`. The folder must be the repository root, because that is
 /// where Claude Code reads the file from.
-pub(super) fn local_file_state(dir: &Path) -> LocalFileState {
+fn local_file_state(dir: &Path) -> LocalFileState {
+    settings_file_state(dir, ".claude/settings.local.json", GIT_PURPOSE)
+}
+
+pub(super) fn settings_file_state(dir: &Path, relative: &str, purpose: &str) -> LocalFileState {
     if fs::symlink_metadata(dir.join(".git")).is_err() {
         return LocalFileState::NotRepositoryRoot;
     }
     let Some(install) = git_guard::git_install() else {
         return LocalFileState::Unknown;
     };
-    let tracked = git_guard::read_checked_repo_config(install, dir, GIT_PURPOSE).and_then(|config| {
+    let tracked = git_guard::read_checked_repo_config(install, dir, purpose).and_then(|config| {
         git_guard::isolated_git_command(install, dir, &config)?
-            .args(["ls-files", "--error-unmatch", "--", ".claude/settings.local.json"])
+            .args(["ls-files", "--error-unmatch", "--", relative])
             .output()
             .map_err(|e| format!("Cannot run git in {}: {}", dir.display(), e))
     });

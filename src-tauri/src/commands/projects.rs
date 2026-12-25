@@ -1902,7 +1902,7 @@ pub(crate) fn sync_after_profile_change(project: &mut core::Project) -> Result<(
         let dir = sync::checked_project_write_dir(project, false)?;
         core::sync_codex_plugins(project, &dir)?;
         if project.agents.is_empty() {
-            core::sync_claude_plugins(project, &dir)?;
+            core::sync_agent_plugins(project, &dir)?;
         }
     }
     sync_configured_project(project)

@@ -26,6 +26,26 @@ pub fn list_claude_plugins() -> Result<std::collections::BTreeMap<String, Option
 }
 
 #[tauri::command]
+pub fn list_droid_plugins() -> Result<std::collections::BTreeMap<String, Option<bool>>, String> {
+    core::configured_droid_plugins()
+}
+
+#[tauri::command]
+pub fn list_pi_plugins() -> Result<std::collections::BTreeMap<String, Option<bool>>, String> {
+    core::configured_pi_plugins()
+}
+
+#[tauri::command]
+pub fn list_opencode_plugins() -> std::collections::BTreeMap<&'static str, Option<bool>> {
+    core::OPENCODE_BUILTINS.into_iter().map(|id| (id, None)).collect()
+}
+
+#[tauri::command]
+pub fn list_gemini_plugins() -> Result<std::collections::BTreeMap<String, Option<bool>>, String> {
+    core::configured_gemini_plugins()
+}
+
+#[tauri::command]
 pub fn get_project_profiles() -> Result<Vec<String>, String> {
     core::list_project_profiles()
 }

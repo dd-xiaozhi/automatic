@@ -41,12 +41,15 @@ describe("PendingProfilesNotice", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows pending Codex plugin choices before accepting a profile", async () => {
+  it("names each host before accepting plugin choices", async () => {
     mockInvoke({ read_project_profile: JSON.stringify({
       name: "team", codex_plugins: { "game@local": true, "docs@local": false },
+      pi_plugins: { "builtin:mcp": false }, droid_plugins: { "game@local": false },
+      gemini_plugins: { sample: true },
     }) });
     render(<PendingProfilesNotice project={project()} selectedKey="app" reloadProject={vi.fn()} />);
     expect(await screen.findByText(/game@local: on.*docs@local: off/)).toBeInTheDocument();
+    expect(screen.getByText(/Droid plugin game@local: off.*Gemini CLI extension sample: on.*Pi \/ ThinkRail extension builtin:mcp: off/)).toBeInTheDocument();
   });
 
   it("attaches through the backend and reloads", async () => {

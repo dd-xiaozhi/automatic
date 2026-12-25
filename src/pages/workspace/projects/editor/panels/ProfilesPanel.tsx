@@ -4,7 +4,7 @@ import { DropdownMenu } from "../../../../../components/DropdownMenu";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, Layers, Plus, Search, X } from "lucide-react";
 import type { ProfileContribution, Project } from "../../types";
-import { PROFILE_RESOURCE_KINDS } from "../../types";
+import { PROFILE_PLUGIN_HOSTS, PROFILE_RESOURCE_KINDS } from "../../types";
 import { providingGroup } from "../../../contexts/types";
 
 interface ProfilesPanelProps {
@@ -39,11 +39,10 @@ export const KIND_LABELS: Record<(typeof PROFILE_RESOURCE_KINDS)[number], [strin
 /** "2 skills · 1 rule", or an explanation when the profile provides nothing. */
 function summariseContribution(contribution: ProfileContribution | undefined): string {
   const parts: string[] = [];
-  for (const [id, enabled] of Object.entries(contribution?.codex_plugins ?? {})) {
-    parts.push(`Codex: ${id} ${uiText(enabled ? "on" : "off")}`);
-  }
-  for (const [id, enabled] of Object.entries(contribution?.claude_plugins ?? {})) {
-    parts.push(`Claude Code: ${id} ${uiText(enabled ? "on" : "off")}`);
+  for (const host of PROFILE_PLUGIN_HOSTS) {
+    for (const [id, enabled] of Object.entries(contribution?.[`${host.id}_plugins`] ?? {})) {
+      parts.push(`${host.name}: ${id} ${uiText(enabled ? "on" : "off")}`);
+    }
   }
   for (const kind of PROFILE_RESOURCE_KINDS) {
     const n = contribution?.[kind]?.length ?? 0;
@@ -200,7 +199,7 @@ export function ProfilesPanel({
         </div>
 
         <p className="text-[12px] text-text-muted">
-          {uiText("A profile syncs skills, MCP servers, Codex and Claude Code plugins, rules, hooks, sub-agents, commands and agents across attached projects. Manage marked entries from the profile.")}
+          {uiText("Profiles sync skills, MCP servers, plugins, extensions, rules, hooks, sub-agents, commands and agents. On wins when plugin choices conflict.")}
         </p>
 
         {error && (

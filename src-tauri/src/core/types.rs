@@ -791,6 +791,14 @@ pub struct ProfileContribution {
     pub codex_plugins: BTreeMap<String, bool>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub claude_plugins: BTreeMap<String, bool>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub droid_plugins: BTreeMap<String, bool>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pi_plugins: BTreeMap<String, bool>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub opencode_plugins: BTreeMap<String, bool>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub gemini_plugins: BTreeMap<String, bool>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skills: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -815,6 +823,10 @@ impl ProfileContribution {
     pub fn is_empty(&self) -> bool {
         self.codex_plugins.is_empty()
             && self.claude_plugins.is_empty()
+            && self.droid_plugins.is_empty()
+            && self.pi_plugins.is_empty()
+            && self.opencode_plugins.is_empty()
+            && self.gemini_plugins.is_empty()
             && self.skills.is_empty()
             && self.mcp_servers.is_empty()
             && self.providers.is_empty()

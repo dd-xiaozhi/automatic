@@ -89,6 +89,34 @@ describe("Profiles (smoke)", () => {
     }
   });
 
+  it("keeps Droid, Gemini, OpenCode and shared Pi / ThinkRail choices separate", async () => {
+    mockInvoke({
+      get_project_profiles: ["tools"],
+      read_project_profile: JSON.stringify({ name: "tools", gemini_plugins: { old: true } }),
+      list_droid_plugins: { "demo@market": false },
+      list_opencode_plugins: { "opencode.plan": null },
+      list_gemini_plugins: { demo: null },
+      list_pi_plugins: { "builtin:mcp": true },
+      get_projects_referencing_profile: [], get_groups_referencing_profile: [],
+    });
+    render(<Profiles />);
+    fireEvent.click(await screen.findByText("tools"));
+    for (const [id, value] of [["Droid: demo@market", "on"], ["Gemini CLI: demo", "off"],
+      ["Gemini CLI: old", "inherit"], ["OpenCode 2: opencode.plan", "on"], ["Pi / ThinkRail: builtin:mcp", "off"]]) {
+      fireEvent.change(await screen.findByLabelText(id), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(() => {
+      const save = invokeMock.mock.calls.find(([cmd]) => cmd === "save_project_profile");
+      expect(save).toBeDefined();
+      const data = JSON.parse((save![1] as {data: string}).data);
+      expect(data.droid_plugins).toEqual({ "demo@market": true });
+      expect(data.opencode_plugins).toEqual({ "opencode.plan": true });
+      expect(data.gemini_plugins).toEqual({ demo: false });
+      expect(data.pi_plugins).toEqual({ "builtin:mcp": false });
+    });
+  });
+
   it("saves Claude Code overrides independently of identically named Codex plugins", async () => {
     mockInvoke({
       get_project_profiles: ["game"],

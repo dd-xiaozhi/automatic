@@ -1,4 +1,4 @@
-use super::claude_dirs::{local_file_state, local_settings_path, LocalFileState};
+use super::claude_dirs::{settings_file_state, LocalFileState};
 use super::claude_settings_file::{
     hold_settings_writes, load, parse_root, user_settings_path, write_root, Permissions,
 };
@@ -43,12 +43,25 @@ pub(crate) fn configured_claude_plugins() -> Result<BTreeMap<String, Option<bool
 }
 
 pub(crate) fn sync_claude_plugins(project: &Project, dir: &Path) -> Result<(), String> {
-    let wanted = if project.agents.iter().any(|agent| agent == "claude") {
-        profile_plugin_choices(project, PluginHost::Claude)?
+    sync_enabled_plugins(project, dir, PluginHost::Claude)
+}
+
+pub(super) fn sync_enabled_plugins(
+    project: &Project,
+    dir: &Path,
+    host: PluginHost,
+) -> Result<(), String> {
+    let (agent, relative) = match host {
+        PluginHost::Claude => ("claude", ".claude/settings.local.json"),
+        PluginHost::Droid => ("droid", ".factory/settings.local.json"),
+        _ => unreachable!(),
+    };
+    let wanted = if project.agents.iter().any(|id| id == agent) {
+        profile_plugin_choices(project, host)?
     } else {
         BTreeMap::new()
     };
-    let records = super::get_automatic_dir()?.join("claude-plugin-overrides");
+    let records = super::get_automatic_dir()?.join(format!("{agent}-plugin-overrides"));
     if wanted.is_empty() && (!records.exists() || !dir.is_dir()) {
         return Ok(());
     }
@@ -60,18 +73,23 @@ pub(crate) fn sync_claude_plugins(project: &Project, dir: &Path) -> Result<(), S
     if wanted.is_empty() && prior.root.is_empty() {
         return Ok(());
     }
-    let path = local_settings_path(dir);
+    if super::home_dir()?.canonicalize().ok().as_ref() == Some(&folder) {
+        return Err("Cannot use the home directory for project plugin overrides".into());
+    }
+    let path = dir.join(relative);
     if let Some(reason) = crate::sync::project_write_refusal(dir, &path) {
-        return Err(format!("Cannot write Claude Code plugins: {reason}"));
+        return Err(format!("Cannot write {agent} plugins: {reason}"));
     }
     if path.is_symlink()
-        || dir.join(".claude").is_symlink()
+        || path.parent().is_some_and(Path::is_symlink)
         || matches!(
-            local_file_state(dir),
+            settings_file_state(dir, relative, "check project-local plugin settings"),
             LocalFileState::Tracked | LocalFileState::Unknown
         )
     {
-        return Err("Claude Code plugin overrides require an untracked, unlinked .claude/settings.local.json".into());
+        return Err(format!(
+            "Plugin overrides require an untracked, unlinked {relative}"
+        ));
     }
     let text = crate::sync::read_project_text(dir, &path)?;
     let mut root = match &text {
@@ -82,12 +100,18 @@ pub(crate) fn sync_claude_plugins(project: &Project, dir: &Path) -> Result<(), S
         .entry(KEY)
         .or_insert_with(|| Value::Object(Map::new()))
         .as_object_mut()
-        .ok_or("Expected an enabledPlugins object in .claude/settings.local.json")?;
+        .ok_or_else(|| format!("Expected an enabledPlugins object in {relative}"))?;
+    let enabled = |value: &Value| match host {
+        PluginHost::Droid => value
+            .as_bool()
+            .ok_or_else(|| "Invalid Droid enabledPlugins value".to_string()),
+        _ => enabled(value),
+    };
     let before = plugins.clone();
     let previous = prior.root.clone();
     for (id, original) in &previous {
-        if !valid_plugin_id(id) || (!original.is_null() && enabled(original).is_err()) {
-            return Err("Invalid Claude Code plugin restore record".into());
+        if host.validate(id).is_err() || (!original.is_null() && enabled(original).is_err()) {
+            return Err(format!("Invalid {agent} plugin restore record"));
         }
         if !wanted.contains_key(id) {
             if let Some(current) = plugins.get(id) {
@@ -186,7 +210,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         core::with_test_home(home.path().to_owned(), || {
             let dir = home.path().join("game");
-            let path = local_settings_path(&dir);
+            let path = core::claude_dirs::local_settings_path(&dir);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             let mut project = Project {
                 profiles: vec!["play".into()],

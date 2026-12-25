@@ -41,6 +41,7 @@ import {
 } from "../../lib/projectIdentity";
 import { ProjectNameLabel } from "../../components/ProjectNameLabel";
 import type { ProjectSummary } from "./projects/types";
+import { PROFILE_PLUGIN_HOSTS } from "./projects/types";
 import { normaliseProfile } from "./projects/helpers";
 import type { Context } from "./contexts/types";
 
@@ -95,21 +96,30 @@ function summarise(p: ProjectProfile | undefined): string {
   push(p.hooks.length, "hook", "hooks");
   push(p.contexts.length, "context", "contexts");
   push(p.agents.length, "agent", "agents");
-  push(Object.keys(p.codex_plugins ?? {}).length, "Codex plugin", "Codex plugins");
-  push(Object.keys(p.claude_plugins ?? {}).length, "Claude Code plugin", "Claude Code plugins");
+  for (const host of PROFILE_PLUGIN_HOSTS) {
+    push(Object.keys(p[`${host.id}_plugins`] ?? {}).length, host.one, host.many);
+  }
   return parts.join(" · ");
 }
 
+const pluginHelp = {
+  opencode: "OpenCode 2 only. Turning off opencode.agent removes the default agent group, including Build. Keep at least one agent available.",
+  codex: "Applies to projects using Codex. Inherit leaves the project setting alone. If profiles disagree, On wins. Start a new Codex session after syncing.",
+  claude: "Applies to Claude Code projects on this computer. Inherit keeps the original setting. On wins across profiles. Install plugins separately and start a new session after syncing.",
+  droid: "Droid uses project-local settings. Enabling a plugin may install it from a configured marketplace.",
+  gemini: "Gemini CLI stores workspace rules in your user extension directory. Start it in the project root. Silent mode skips these rules.",
+  pi: "Pi and ThinkRail share built-in extension switches in .pi/settings.json. Trust the project to apply them. Turning off MCP also disables project MCP servers.",
+};
+
 function ProfilePlugins({ host, choices, onChange }: {
-  host: "codex" | "claude";
+  host: (typeof PROFILE_PLUGIN_HOSTS)[number];
   choices: Record<string, boolean>;
   onChange: (choices: Record<string, boolean>) => void;
 }) {
-  const claude = host === "claude";
   const [defaults, setDefaults] = useState<Record<string, boolean | null>>({});
   const [error, setError] = useState<string>();
   useEffect(() => {
-    invoke<Record<string, boolean | null>>(`list_${host}_plugins`)
+    invoke<Record<string, boolean | null>>(`list_${host.id}_plugins`)
       .then((plugins) => setDefaults(plugins ?? {}))
       .catch((err) => setError(String(err)));
   }, [host]);
@@ -118,20 +128,18 @@ function ProfilePlugins({ host, choices, onChange }: {
   return (
     <details className="text-[13px] text-text-base">
       <summary className="cursor-pointer text-[11px] font-semibold text-text-muted tracking-wider uppercase">
-        {uiText(claude ? "Claude Code plugins ·" : "Codex plugins ·")} {Object.keys(choices).length} {uiText("overrides")}
+        {uiText(host.many)} · {Object.keys(choices).length} {uiText("overrides")}
       </summary>
       <p className="my-2 text-xs text-text-muted">
-        {claude
-          ? uiText("Applies to Claude Code projects on this computer. Inherit keeps the original setting. On wins across profiles. Install plugins separately and start a new session after syncing.")
-          : uiText("Applies to projects using Codex. Inherit leaves the project setting alone. If profiles disagree, On wins. Start a new Codex session after syncing.")}
+        {uiText(pluginHelp[host.id])}
       </p>
       {error && <p role="alert">{error}</p>}
-      {!error && !ids.length && <p>{uiText(claude ? "No Claude Code plugins found." : "No plugins found in your Codex config.toml.")}</p>}
+      {!error && !ids.length && <p>{uiText(host.id === "codex" ? "No plugins found in your Codex config.toml." : "No plugins or extensions found.")}</p>}
       {ids.map((id) => (
         <label key={id} className="flex items-center justify-between gap-3 py-1.5">
           <span className="min-w-0 break-all">{id}</span>
           <select
-            aria-label={claude ? `Claude Code: ${id}` : id}
+            aria-label={host.id === "codex" ? id : `${host.name}: ${id}`}
             className="rounded-md border border-border-strong bg-bg-input px-2 py-1 text-xs"
             value={choices[id] === undefined ? "inherit" : choices[id] ? "on" : "off"}
             onChange={(e) => {
@@ -144,7 +152,7 @@ function ProfilePlugins({ host, choices, onChange }: {
             <option value="inherit">
               {uiText("Inherit")}
               {defaults[id] === undefined ? uiText(" (unlisted)")
-                : defaults[id] === null ? uiText(" (no global setting)")
+                : defaults[id] === null ? (host.id === "opencode" || host.id === "gemini" ? "" : uiText(" (no global setting)"))
                 : defaults[id] ? uiText(" (global on)") : uiText(" (global off)")}
             </option>
             <option value="on">{uiText("On")}</option>
@@ -921,16 +929,20 @@ export default function Profiles({
                     onRemove={(idx) => removeItem("agents", idx)}
                   />
 
-                  <ProfilePlugins
-                    host="codex"
-                    choices={profile.codex_plugins ?? {}}
-                    onChange={(choices) => updateField("codex_plugins", choices)}
-                  />
-                  <ProfilePlugins
-                    host="claude"
-                    choices={profile.claude_plugins ?? {}}
-                    onChange={(choices) => updateField("claude_plugins", choices)}
-                  />
+                  {PROFILE_PLUGIN_HOSTS.map((host) => (
+                    <ProfilePlugins
+                      key={host.id}
+                      host={host}
+                      choices={profile[`${host.id}_plugins`] ?? {}}
+                      onChange={(choices) => updateField(`${host.id}_plugins`, choices)}
+                    />
+                  ))}
+
+                  <details className="text-xs text-text-muted">
+                    <summary className="cursor-pointer">{uiText("Other agents and plugin limits")}</summary>
+                    <p className="mt-2">{uiText("No verified project plugin switches for these agents. Manage their plugins in the original app.")}</p>
+                    <p className="mt-1">Antigravity, Cline, Cursor, GitHub Copilot, Goose, Junie, Kilo Code, Kimi Code, Kiro, Warp, Z Code, Zed.</p>
+                  </details>
 
                   <SubAgentSelector
                     agentIds={profile.user_agents}
